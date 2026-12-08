@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piste Overdrive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<style>
+:root {
+  --bg: #eceff2;
+  --surface: #ffffff;
+  --ink: #141a21;
+  --mute: #5a6672;
+  --line: #d3d9df;
+  --accent: #d9480f;
+  --accent-ink: #ffffff;
+  --good: #1a7f4b;
+  --warn: #a96a00;
+  --bad: #c0392b;
+  --chip: #e3e8ed;
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1216; --surface: #171c22; --ink: #e9edf1; --mute: #95a2af; --line: #29313a;
+    --accent: #ff8a3d; --accent-ink: #1a1007; --good: #4cc38a; --warn: #e5a93a; --bad: #ff7a6b; --chip: #232a32;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.45; }
+main { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; display: flex; flex-direction: column; gap: 20px; }
+h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: .01em; margin: 0; text-wrap: balance; }
+h1 { font-size: 2.2rem; line-height: 1; }
+h2 { font-size: 1.35rem; text-transform: uppercase; letter-spacing: .06em; }
+.sub { color: var(--mute); margin: 6px 0 0; max-width: 62ch; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; font-weight: 600; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); padding: 9px 14px; min-height: 42px; }
+button:hover { border-color: var(--mute); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.danger { background: var(--bad); color: #fff; border-color: var(--bad); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.link { background: none; border: none; color: var(--mute); text-decoration: underline; padding: 6px 4px; min-height: 0; font-weight: 500; }
+input[type="number"], input.name { font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 40px; }
+input[type="number"] { width: 5.5em; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.banner { border-left: 4px solid var(--warn); background: var(--surface); padding: 12px 14px; border-radius: 6px; border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.banner[hidden] { display: none; }
+.timer { font-family: var(--display); font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.board li { display: grid; grid-template-columns: 2rem 1fr auto; gap: 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.board .pos { font-family: var(--display); font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+.board .t { font-variant-numeric: tabular-nums; color: var(--mute); }
+.empty { color: var(--mute); margin: 0; }
+.cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+.car { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; border-top: 4px solid var(--line); }
+.car[data-state="running"] { border-top-color: var(--good); }
+.car[data-state="finished"] { border-top-color: var(--accent); }
+.car[data-state="lost"], .car[data-state="gone"] { border-top-color: var(--bad); }
+.car header { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.car input.name { flex: 1; min-width: 0; font-family: var(--display); font-size: 1.3rem; font-weight: 700; }
+.pill { font-size: .8rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--chip); white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tile { background: var(--bg); border-radius: 8px; padding: 8px; min-width: 0; }
+.tile b { display: block; font-family: var(--display); font-size: 1.25rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.15; }
+.tile span { font-size: .72rem; color: var(--mute); text-transform: uppercase; letter-spacing: .05em; }
+.laps { font-variant-numeric: tabular-nums; color: var(--mute); font-size: .95rem; }
+.laps strong { color: var(--ink); }
+label.speed { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--mute); }
+.map { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 6px 10px; border-radius: 6px; font-weight: 600; font-size: .9rem; background: var(--chip); border: 1px solid var(--line); border-left-width: 5px; }
+.chip[data-k="line"] { border-left-color: var(--accent); }
+.chip[data-k="cross"] { border-left-color: var(--bad); }
+.chip[data-k="curve"] { border-left-color: var(--warn); }
+.chip[data-k="straight"] { border-left-color: var(--good); }
+.chip[data-k="unknown"] { border-left-color: var(--mute); border-style: dashed; border-left-style: solid; }
+pre#log { margin: 8px 0 0; max-height: 220px; overflow: auto; font-size: .8rem; background: var(--bg); padding: 10px; border-radius: 8px; white-space: pre-wrap; }
+details summary { cursor: pointer; font-weight: 600; }
+.note { color: var(--mute); font-size: .9rem; margin: 0; }
+#stopbar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); z-index: 5; }
+#stopbar button { width: 100%; max-width: 980px; display: block; margin: 0 auto; min-height: 64px; font-family: var(--display); font-size: 1.7rem; letter-spacing: .08em; }
+.stepper { display: flex; gap: 6px; align-items: center; }
+.stepper button { min-width: 48px; font-size: 1.3rem; }
+.stepper input { text-align: center; }
+body.simple .tiles, body.simple label.speed, body.simple details.panel, body.simple #raceNote, body.simple .car .disc { display: none; }
+body.simple button { min-height: 56px; font-size: 1.1rem; }
+body.simple .timer { font-size: 3.6rem; }
+body.simple .laps { font-size: 1.2rem; }
+body.simple .laps strong { font-size: 2.2rem; font-family: var(--display); }
+body.simple .board li { font-size: 1.2rem; }
+body.simple h2 { font-size: 1.6rem; }
+body.simple input[type="number"] { font-size: 1.4rem; width: 4em; min-height: 56px; }
+main { padding-bottom: 24px; }
+[hidden] { display: none !important; }
+.col { display: flex; flex-direction: column; gap: 12px; }
+.code { font-family: var(--display); letter-spacing: .25em; text-transform: uppercase; }
+b.code { font-size: 1.8rem; }
+input.code { width: 7em; text-align: center; font-size: 1.5rem; font-weight: 700; }
+.mpcount { font-family: var(--display); font-size: 5.5rem; font-weight: 700; text-align: center; line-height: 1; color: var(--accent); }
+.mpcount:empty { display: none; }
+.board li.me { border-color: var(--accent); }
+.board.mpb li { grid-template-columns: 2rem 1fr auto auto; }
+.steer button { flex: 1 1 40%; }
+body.mp #board, body.mp #start, body.mp #stopAll { display: none; }
+body.mpc .stepper, body.mpc label[for="laps"] { display: none; }
+@media (max-width: 420px) { .tiles { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 1.9rem; } }
+@media (prefers-reduced-motion: no-preference) { .car { transition: border-color .2s; } }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Piste Overdrive</h1>
+    <p class="sub">Pilote tes voitures Anki Overdrive par Bluetooth, seul ou en course à plusieurs (un téléphone par voiture), avec départ commun, changement de voie et ralentissement des adversaires. Aucune application Anki n'est nécessaire.</p>
+    <button id="mode" class="link" type="button"></button>
+  </div>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="panel" aria-labelledby="h-cars">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="h-cars">1. Voitures</h2>
+      <div class="row">
+        <button id="add" class="primary">Ajouter une voiture</button>
+        <button id="addAll" class="link" title="Affiche tous les appareils Bluetooth proches">Ma voiture n'apparaît pas</button>
+        <button id="flip" class="link" type="button" title="Si les boutons de voie vont dans le mauvais sens">Inverser gauche/droite</button>
+      </div>
+    </div>
+    <p class="note">Allume la voiture en la posant sur son chargeur puis sur la piste. Une voiture à la fois: appuie sur Ajouter pour chacune.</p>
+    <div class="cars" id="cars"></div>
+    <p class="empty" id="noCars">Aucune voiture connectée.</p>
+  </section>
+
+  <section class="panel" id="mpPanel" aria-labelledby="h-mp">
+    <h2 id="h-mp">Course à plusieurs</h2>
+    <p class="note">Chaque joueur a sa voiture et son téléphone. Un joueur crée la course et donne le code aux autres. Connecte d'abord ta voiture ci-dessus.</p>
+    <div id="mpSetup" class="col">
+      <div class="row"><label for="mpName">Ton nom</label><input id="mpName" class="name" maxlength="14" placeholder="Joueur" autocomplete="off"></div>
+      <div class="row"><button id="mpCreate" class="primary" type="button">Créer une course</button></div>
+      <div class="row"><input id="mpCode" class="name code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Code de la course"><button id="mpJoin" type="button">Rejoindre</button></div>
+    </div>
+    <div id="mpRoom" hidden class="col">
+      <div class="row" style="justify-content:space-between"><div>Code de la course: <b class="code" id="mpCodeShow"></b></div><button id="mpLeave" class="link" type="button">Quitter</button></div>
+      <div id="mpCount" class="mpcount" aria-live="assertive"></div>
+      <div id="mpWin" class="banner" hidden></div>
+      <div id="mpMsg" class="banner" hidden></div>
+      <ol class="board mpb" id="mpBoard"></ol>
+      <div class="row" id="mpHostRow" hidden><button id="mpGo" class="primary" type="button">Départ pour tous</button><button id="mpStop" class="danger" type="button">Arrêt pour tous</button></div>
+      <p class="note" id="mpNote"></p>
+    </div>
+    <p class="note" id="mpErr" hidden></p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-map">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="h-map">2. Repérage de la piste</h2>
+      <div class="row"><button id="recon" class="primary" disabled>Lancer le repérage</button><button id="resetMap">Effacer</button></div>
+    </div>
+    <p class="note" id="reconNote"></p>
+    <div class="map" id="map"></div>
+    <p class="note" id="mapNote">Roule un tour complet avec une voiture: les pièces apparaissent dans l'ordre, à partir de la ligne de départ.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-race">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="h-race">3. Course</h2>
+      <div class="timer" id="timer" aria-live="off">0:00.0</div>
+    </div>
+    <div class="row">
+      <label for="laps">Tours</label>
+      <div class="stepper"><button id="lapMinus" type="button" aria-label="Moins de tours">−</button><input id="laps" type="number" min="1" max="99" value="5"><button id="lapPlus" type="button" aria-label="Plus de tours">+</button></div>
+      <button id="start" class="primary" disabled>Départ</button>
+      <button id="stopAll" class="danger" disabled>Arrêt d'urgence</button>
+    </div>
+    <p class="note" id="raceNote">Fais d'abord le repérage, puis appuie sur Départ. Le chrono d'un tour commence quand la voiture passe la première fois sur la ligne de départ.</p>
+    <ol class="board" id="board"></ol>
+  </section>
+
+  <details class="panel">
+    <summary>Journal technique</summary>
+    <pre id="log"></pre>
+  </details>
+</main>
+<div id="stopbar"><button id="stopAll2" class="danger" disabled type="button">STOP</button></div>
+
+<script id="proto">
+const SERVICE = 'be15beef-6186-407e-8381-0bd89c4d8df4';
+const CHAR_READ = 'be15bee0-6186-407e-8381-0bd89c4d8df4';
+const CHAR_WRITE = 'be15bee1-6186-407e-8381-0bd89c4d8df4';
+
+const P = {
+  sdk: () => Uint8Array.of(0x03, 0x90, 0x01, 0x01),
+  speed: (v, a = 1200) => {
+    const d = new DataView(new ArrayBuffer(7));
+    d.setUint8(0, 6); d.setUint8(1, 0x24);
+    d.setInt16(2, v, true); d.setInt16(4, a, true); d.setUint8(6, 0);
+    return new Uint8Array(d.buffer);
+  },
+  lane: (off, hs = 300, ha = 300) => {
+    const d = new DataView(new ArrayBuffer(12));
+    d.setUint8(0, 11); d.setUint8(1, 0x25);
+    d.setInt16(2, hs, true); d.setInt16(4, ha, true);
+    d.setFloat32(6, off, true); d.setUint8(10, 0); d.setUint8(11, 0);
+    return new Uint8Array(d.buffer);
+  },
+  offset: (off) => {
+    const d = new DataView(new ArrayBuffer(6));
+    d.setUint8(0, 5); d.setUint8(1, 0x2c); d.setFloat32(2, off, true);
+    return new Uint8Array(d.buffer);
+  },
+  battery: () => Uint8Array.of(1, 0x1a),
+  disconnect: () => Uint8Array.of(1, 0x0d)
+};
+
+function parse(dv) {
+  const len = dv.byteLength;
+  if (len < 2) return null;
+  const id = dv.getUint8(1);
+  if (id === 0x27 && len >= 10) return { type: 'pos', loc: dv.getUint8(2), piece: dv.getUint8(3), offset: dv.getFloat32(4, true), speed: dv.getUint16(8, true) };
+  if (id === 0x29 && len >= 8) return { type: 'trans', idx: dv.getInt8(2), prev: dv.getInt8(3), offset: dv.getFloat32(4, true) };
+  if (id === 0x2b) return { type: 'off' };
+  if (id === 0x1b && len >= 4) return { type: 'batt', mv: dv.getUint16(2, true) };
+  let hex = '';
+  for (let i = 0; i < len; i++) hex += dv.getUint8(i).toString(16).padStart(2, '0') + ' ';
+  return { type: 'other', id, hex: hex.trim() };
+}
+
+const LINE_IDS = [33, 34];
+const CROSS_IDS = [10];
+const CURVE_IDS = [17, 18, 20, 23];
+const STRAIGHT_IDS = [36, 39, 40, 48, 51];
+function kind(id) {
+  if (LINE_IDS.includes(id)) return 'line';
+  if (CROSS_IDS.includes(id)) return 'cross';
+  if (CURVE_IDS.includes(id)) return 'curve';
+  if (STRAIGHT_IDS.includes(id)) return 'straight';
+  return 'unknown';
+}
+function pieceLabel(id) {
+  const k = kind(id);
+  return { line: 'Ligne de départ', cross: 'Intersection', curve: 'Virage', straight: 'Ligne droite' }[k] || ('Pièce #' + id);
+}
+function fmt(ms) {
+  if (ms == null || !isFinite(ms)) return '–';
+  const t = Math.max(0, Math.round(ms / 100));
+  const m = Math.floor(t / 600), s = (t % 600) / 10;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+</script>
+
+<script id="app">
+const $ = (s, r = document) => r.querySelector(s);
+const cars = [];
+let carSeq = 0;
+const race = { state: 'idle', t0: 0, laps: 5, tick: null };
+let trackMap = null;
+let laneFlip = false;
+const LANE_STEP = 23, LANE_MAX = 68, RECON_SPEED = 400;
+
+function log(m) {
+  const el = $('#log');
+  el.textContent = new Date().toLocaleTimeString('fr-CA') + '  ' + m + '\n' + el.textContent.slice(0, 5000);
+}
+function banner(msg) {
+  const b = $('#banner');
+  if (!msg) { b.hidden = true; return; }
+  b.textContent = msg; b.hidden = false;
+}
+
+if (!navigator.bluetooth) {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  banner(ios
+    ? "Sur iPhone, Safari et Chrome n'ont pas le Bluetooth web. Installe l'application gratuite Bluefy, puis ouvre cette adresse dans Bluefy."
+    : "Ce navigateur n'offre pas le Bluetooth web. Ouvre cette page dans Chrome sur Android.");
+  $('#add').disabled = true; $('#addAll').disabled = true;
+}
+
+async function addCar(all) {
+  if (!navigator.bluetooth) return;
+  let dev;
+  try {
+    const opts = all
+      ? { acceptAllDevices: true, optionalServices: [SERVICE] }
+      : { filters: [{ services: [SERVICE] }] };
+    dev = await navigator.bluetooth.requestDevice(opts);
+  } catch (e) {
+    if (e.name === 'NotFoundError') { log('Sélection annulée ou aucune voiture trouvée.'); return; }
+    if (e.name === 'SecurityError' || /permission|policy/i.test(e.message)) {
+      banner("Le Bluetooth est bloqué dans cet aperçu. Ouvre la page directement dans Chrome, hors de l'application Claude, ou utilise le fichier HTML.");
+    }
+    log('Erreur Bluetooth: ' + e.name + ' ' + e.message);
+    return;
+  }
+  const car = {
+    id: ++carSeq, name: 'Voiture ' + (carSeq), dev, wr: null, q: Promise.resolve(), connected: false,
+    targetSpeed: 600, offset: 0, battery: null, pieceId: null, speedNow: null, offsetNow: null,
+    laps: 0, lapStart: 0, lastLap: null, best: null, state: 'idle', finishMs: null,
+    onLine: false, lastCross: -1e9, rec: [], recDone: false, recon: 'idle'
+  };
+  cars.push(car);
+  buildCard(car);
+  setStatus(car, 'Connexion…');
+  try {
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(SERVICE);
+    const rd = await svc.getCharacteristic(CHAR_READ);
+    car.wr = await svc.getCharacteristic(CHAR_WRITE);
+    await rd.startNotifications();
+    rd.addEventListener('characteristicvaluechanged', (ev) => onNotify(car, ev.target.value));
+    dev.addEventListener('gattserverdisconnected', () => onGone(car));
+    car.connected = true;
+    await send(car, P.sdk());
+    await send(car, P.offset(0));
+    await send(car, P.battery());
+    setStatus(car, 'Connectée');
+    log(car.name + ' connectée (' + (dev.name || 'sans nom') + ').');
+  } catch (e) {
+    log('Connexion échouée: ' + e.name + ' ' + e.message);
+    setStatus(car, 'Échec de connexion');
+    car.state = 'gone';
+  }
+  refresh();
+}
+
+function send(car, bytes) {
+  car.q = car.q.then(() => {
+    if (!car.wr || !car.connected) return;
+    return car.wr.writeValueWithoutResponse ? car.wr.writeValueWithoutResponse(bytes) : car.wr.writeValue(bytes);
+  }).catch((e) => log(car.name + ': écriture refusée (' + e.message + ')'));
+  return car.q;
+}
+
+function onGone(car) {
+  car.connected = false;
+  car.state = 'gone';
+  setStatus(car, 'Déconnectée');
+  log(car.name + ' déconnectée.');
+  refresh();
+  checkRaceEnd();
+}
+
+function onNotify(car, dv) {
+  const m = parse(dv);
+  if (!m) return;
+  if (m.type === 'pos') {
+    car.pieceId = m.piece; car.speedNow = m.speed; car.offsetNow = m.offset;
+    if (car.state === 'lost') car.state = 'running';
+    const isLine = LINE_IDS.includes(m.piece);
+    const entered = isLine && !car.onLine;
+    car.onLine = isLine;
+    mapAdd(car, m.piece);
+    if (entered) crossLine(car);
+  } else if (m.type === 'batt') {
+    car.battery = m.mv;
+  } else if (m.type === 'off') {
+    log(car.name + ' est sortie de la piste.');
+    if (car.state === 'running' || car.state === 'armed') car.state = 'lost';
+    if (car.recon === 'running') { car.recon = 'failed'; send(car, P.speed(0, 2500)); refresh(); }
+  } else if (m.type === 'other') {
+    log(car.name + ' message 0x' + m.id.toString(16) + ': ' + m.hex);
+  }
+  updateCard(car);
+}
+
+function crossLine(car) {
+  const now = performance.now();
+  if (now - car.lastCross < 2500) return;
+  car.lastCross = now;
+  if (race.state !== 'running') return;
+  if (car.state === 'armed') {
+    car.state = 'running'; car.lapStart = now; car.laps = 0;
+    return;
+  }
+  if (car.state === 'running') {
+    const lap = now - car.lapStart;
+    car.lastLap = lap;
+    car.best = car.best == null ? lap : Math.min(car.best, lap);
+    car.lapStart = now;
+    car.laps++;
+    if (car.laps >= race.laps) {
+      car.state = 'finished';
+      car.finishMs = now - race.t0;
+      send(car, P.speed(0, 2500));
+      log(car.name + ' termine en ' + fmt(car.finishMs) + '.');
+      checkRaceEnd();
+    }
+    mpProgress(car);
+  }
+}
+
+function startRace() {
+  const racers = cars.filter((c) => c.connected);
+  if (!racers.length) return;
+  race.laps = Math.max(1, Math.min(99, parseInt($('#laps').value, 10) || 5));
+  race.state = 'running';
+  race.t0 = performance.now();
+  racers.forEach((c) => {
+    c.state = 'armed'; c.laps = 0; c.lastLap = null; c.best = null; c.finishMs = null; c.lastCross = -1e9;
+    send(c, P.speed(c.targetSpeed));
+  });
+  clearInterval(race.tick);
+  race.tick = setInterval(() => { $('#timer').textContent = fmt(performance.now() - race.t0); }, 100);
+  log('Départ de la course: ' + race.laps + ' tours.');
+  refresh();
+}
+
+function stopAll() {
+  cars.forEach((c) => { if (c.connected) send(c, P.speed(0, 2500)); if (c.state === 'armed' || c.state === 'running' || c.state === 'lost') c.state = 'idle'; if (c.recon === 'running') c.recon = 'idle'; });
+  endRace();
+  log('Arrêt d\'urgence.');
+}
+
+function checkRaceEnd() {
+  if (race.state !== 'running') return;
+  const active = cars.filter((c) => c.state === 'armed' || c.state === 'running' || c.state === 'lost');
+  if (!active.length) endRace();
+}
+function endRace() {
+  race.state = 'done';
+  clearInterval(race.tick);
+  refresh();
+}
+
+function mapAdd(car, id) {
+  if (car.recDone) return;
+  const isLine = LINE_IDS.includes(id);
+  const last = car.rec[car.rec.length - 1];
+  if (!car.rec.length) { if (isLine) car.rec.push(id); return; }
+  const lastIsLine = LINE_IDS.includes(last);
+  if (isLine) {
+    if (!lastIsLine && car.rec.length > 1) {
+      car.recDone = true;
+      if (!trackMap) {
+        trackMap = car.rec.slice();
+        renderMap();
+        log('Plan de piste enregistré: ' + trackMap.length + ' pièces.');
+      }
+      if (car.recon === 'running') {
+        car.recon = 'done';
+        send(car, P.speed(0, 2500));
+        log(car.name + ' a terminé son tour de repérage.');
+        refresh();
+      }
+    }
+    return;
+  }
+  if (id !== last) car.rec.push(id);
+}
+function startRecon() {
+  const rs = cars.filter((c) => c.connected);
+  if (!rs.length) return;
+  trackMap = null; renderMap();
+  rs.forEach((c) => {
+    c.rec = []; c.recDone = false; c.onLine = false; c.recon = 'running';
+    send(c, P.speed(RECON_SPEED));
+  });
+  log('Repérage lancé à ' + RECON_SPEED + ' mm/s.');
+  refresh();
+}
+function updateReconUI() {
+  const live = cars.filter((c) => c.connected);
+  const running = live.filter((c) => c.recon === 'running').length;
+  const done = live.filter((c) => c.recon === 'done').length;
+  const failed = live.filter((c) => c.recon === 'failed').length;
+  let t;
+  if (!live.length) t = "Connecte d'abord une voiture. Elle fera ensuite un tour lent pour apprendre la piste, puis s'arrêtera.";
+  else if (running) t = 'Repérage en cours: ' + done + '/' + live.length + ' voiture(s) ont fini leur tour. Ne touche pas aux voitures.';
+  else if (failed) t = "Une voiture est sortie de la piste pendant le repérage. Remets-la sur la piste et relance le repérage.";
+  else if (done === live.length) t = 'Repérage terminé. Tu peux passer à la course.';
+  else t = 'Pose les voitures sur la piste puis lance le repérage: chacune fera un tour lent et s\'arrêtera.';
+  $('#reconNote').textContent = t;
+  $('#recon').disabled = !live.length || running > 0 || race.state === 'running';
+}
+function renderMap() {
+  const box = $('#map');
+  box.textContent = '';
+  const seq = trackMap || [];
+  seq.forEach((id) => {
+    const c = document.createElement('span');
+    c.className = 'chip'; c.dataset.k = kind(id); c.textContent = pieceLabel(id);
+    box.appendChild(c);
+  });
+  const hasCross = seq.some((id) => CROSS_IDS.includes(id));
+  $('#mapNote').textContent = seq.length
+    ? seq.length + ' pièces par tour. ' + (hasCross ? 'Intersection détectée.' : "Pas d'intersection détectée.") + ' Les pièces « Pièce # » sont des identifiants que je ne connais pas encore.'
+    : "Roule un tour complet avec une voiture: les pièces apparaissent dans l'ordre, à partir de la ligne de départ.";
+}
+
+function buildCard(car) {
+  const el = document.createElement('article');
+  el.className = 'car'; el.dataset.state = 'idle';
+  el.innerHTML =
+    '<header><input class="name" aria-label="Nom de la voiture"><span class="pill st"></span></header>' +
+    '<div class="tiles">' +
+      '<div class="tile"><b class="t-piece">–</b><span>Pièce</span></div>' +
+      '<div class="tile"><b class="t-speed">–</b><span>mm/s</span></div>' +
+      '<div class="tile"><b class="t-off">–</b><span>Voie mm</span></div>' +
+      '<div class="tile"><b class="t-bat">–</b><span>Batterie</span></div>' +
+    '</div>' +
+    '<div class="laps"></div>' +
+    '<label class="speed">Vitesse cible: <output class="sp-out"></output> mm/s<input class="sp" type="range" min="0" max="1200" step="50"></label>' +
+    '<div class="row"><button class="go primary">Rouler</button><button class="stop">Stop</button></div>' +
+    '<div class="row steer"><button class="lm">◀ Voie</button><button class="lp">Voie ▶</button><button class="slow">Moins vite</button><button class="fast">Plus vite</button></div>' +
+    '<div class="row"><button class="disc">Déconnecter</button><button class="rm link" hidden>Retirer</button></div>';
+  car.el = el;
+  const nm = $('.name', el); nm.value = car.name;
+  nm.addEventListener('input', () => { car.name = nm.value || ('Voiture ' + car.id); renderBoard(); });
+  const sp = $('.sp', el); sp.value = car.targetSpeed; $('.sp-out', el).textContent = car.targetSpeed;
+  sp.addEventListener('input', () => {
+    car.targetSpeed = +sp.value; $('.sp-out', el).textContent = sp.value;
+  });
+  sp.addEventListener('change', () => {
+    if (car.driving || car.state === 'running' || car.state === 'armed') send(car, P.speed(car.targetSpeed));
+  });
+  $('.go', el).addEventListener('click', () => { car.driving = true; send(car, P.speed(car.targetSpeed)); });
+  $('.stop', el).addEventListener('click', () => { car.driving = false; send(car, P.speed(0, 2500)); });
+  const lane = (d) => {
+    car.offset = Math.max(-LANE_MAX, Math.min(LANE_MAX, car.offset + d));
+    send(car, P.lane(car.offset));
+  };
+  $('.lm', el).addEventListener('click', () => lane(laneFlip ? LANE_STEP : -LANE_STEP));
+  $('.lp', el).addEventListener('click', () => lane(laneFlip ? -LANE_STEP : LANE_STEP));
+  const spd = (d) => {
+    car.targetSpeed = Math.max(200, Math.min(1200, car.targetSpeed + d));
+    sp.value = car.targetSpeed; $('.sp-out', el).textContent = car.targetSpeed;
+    if (!car.slowed && (car.driving || car.state === 'running' || car.state === 'armed')) send(car, P.speed(car.targetSpeed));
+  };
+  $('.fast', el).addEventListener('click', () => spd(100));
+  $('.slow', el).addEventListener('click', () => spd(-100));
+  $('.disc', el).addEventListener('click', async () => {
+    await send(car, P.speed(0, 2500));
+    await send(car, P.disconnect());
+    try { car.dev.gatt.disconnect(); } catch (e) { /* déjà coupée */ }
+  });
+  $('.rm', el).addEventListener('click', () => {
+    el.remove(); const i = cars.indexOf(car); if (i >= 0) cars.splice(i, 1); refresh();
+  });
+  $('#cars').appendChild(el);
+  updateCard(car);
+}
+function setStatus(car, t) { $('.st', car.el).textContent = t; }
+function updateCard(car) {
+  const el = car.el; if (!el) return;
+  const stLabel = { armed: 'Prête', running: 'En course', finished: 'Arrivée', lost: 'Hors piste', gone: 'Déconnectée' }[car.state];
+  const rcLabel = { running: 'Repérage…', done: 'Piste repérée', failed: 'Repérage raté' }[car.recon];
+  if (stLabel) setStatus(car, stLabel);
+  else if (rcLabel) setStatus(car, rcLabel);
+  else if (car.connected) setStatus(car, 'Connectée');
+  el.dataset.state = car.state;
+  $('.t-piece', el).textContent = car.pieceId == null ? '–' : pieceLabel(car.pieceId);
+  $('.t-speed', el).textContent = car.speedNow == null ? '–' : car.speedNow;
+  $('.t-off', el).textContent = car.offsetNow == null ? '–' : Math.round(car.offsetNow);
+  $('.t-bat', el).textContent = car.battery == null ? '–' : (car.battery / 1000).toFixed(2) + ' V';
+  const inRace = race.state !== 'idle';
+  $('.laps', el).innerHTML = inRace
+    ? 'Tours <strong>' + car.laps + '/' + race.laps + '</strong> · Dernier ' + fmt(car.lastLap) + ' · Meilleur ' + fmt(car.best)
+    : 'Pas de course en cours.';
+  const gone = !car.connected;
+  ['.go', '.stop', '.lm', '.lp', '.fast', '.slow', '.disc'].forEach((s) => { $(s, el).disabled = gone; });
+  $('.rm', el).hidden = !gone;
+}
+function renderBoard() {
+  const list = $('#board'); list.textContent = '';
+  const racers = cars.filter((c) => c.state !== 'idle' || c.finishMs != null);
+  if (race.state === 'idle' || !racers.length) return;
+  racers.sort((a, b) => {
+    if (a.finishMs != null && b.finishMs != null) return a.finishMs - b.finishMs;
+    if (a.finishMs != null) return -1;
+    if (b.finishMs != null) return 1;
+    return b.laps - a.laps;
+  });
+  racers.forEach((c, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="pos"></span><span class="n"></span><span class="t"></span>';
+    $('.pos', li).textContent = i + 1;
+    $('.n', li).textContent = c.name;
+    $('.t', li).textContent = c.finishMs != null ? fmt(c.finishMs) + ' · meilleur ' + fmt(c.best) : 'Tour ' + c.laps + '/' + race.laps;
+    list.appendChild(li);
+  });
+}
+function refresh() {
+  cars.forEach(updateCard);
+  const live = cars.filter((c) => c.connected).length;
+  $('#noCars').hidden = cars.length > 0;
+  const reconRunning = cars.some((c) => c.recon === 'running');
+  $('#start').disabled = live === 0 || race.state === 'running' || reconRunning;
+  $('#stopAll').disabled = live === 0;
+  $('#stopAll2').disabled = live === 0;
+  renderBoard();
+  updateReconUI();
+}
+/* ----- Course à plusieurs: un téléphone par voiture (PeerJS / WebRTC) ----- */
+const MP_MAX = 6, SLOW_FACTOR = 0.35, SLOW_MS = 2500, HIT_COOLDOWN = 6000;
+const mp = { role: null, code: '', net: null, myId: null, players: {}, order: 0, counting: false, lastHit: {}, myCool: 0, msgTimer: null };
+const cleanName = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 14) || 'Joueur';
+const cleanNum = (n, lo, hi) => { if (n == null || n === '') return null; n = Number(n); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : null; };
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const genCode = () => { let s = ''; const a = new Uint8Array(4); crypto.getRandomValues(a); a.forEach((v) => { s += CODE_CHARS[v % CODE_CHARS.length]; }); return s; };
+
+const PeerNet = {
+  ok: () => typeof window.Peer === 'function',
+  host(code, h) {
+    const p = new Peer('jfp-odp-' + code);
+    const conns = {};
+    p.on('open', () => h.onOpen());
+    p.on('error', (e) => h.onError((e && e.type) || String(e)));
+    p.on('connection', (c) => {
+      c.on('open', () => { conns[c.peer] = c; h.onConn(c.peer); });
+      c.on('data', (d) => h.onMsg(c.peer, d));
+      c.on('close', () => { delete conns[c.peer]; h.onClose(c.peer); });
+      c.on('error', () => {});
+    });
+    return {
+      send: (id, m) => { const c = conns[id]; if (c && c.open) c.send(m); },
+      all: (m) => Object.values(conns).forEach((c) => { if (c.open) c.send(m); }),
+      kick: (id) => { const c = conns[id]; if (c) c.close(); },
+      close: () => { try { p.destroy(); } catch (e) { /* déjà fermé */ } }
+    };
+  },
+  join(code, h) {
+    const p = new Peer();
+    let conn = null;
+    p.on('open', (id) => {
+      conn = p.connect('jfp-odp-' + code, { reliable: true });
+      conn.on('open', () => h.onOpen(id));
+      conn.on('data', (d) => h.onMsg(d));
+      conn.on('close', () => h.onClose());
+      conn.on('error', () => h.onError('conn'));
+    });
+    p.on('error', (e) => h.onError((e && e.type) || String(e)));
+    return {
+      send: (m) => { if (conn && conn.open) conn.send(m); },
+      close: () => { try { p.destroy(); } catch (e) { /* déjà fermé */ } }
+    };
+  }
+};
+const Net = window.__testNet || PeerNet;
+
+function myName() {
+  const v = cleanName($('#mpName').value);
+  try { localStorage.setItem('pname', v); } catch (e) { /* stockage indisponible */ }
+  return v;
+}
+function mpErr(t) { const e = $('#mpErr'); e.textContent = t || ''; e.hidden = !t; }
+function mpNote(t) { $('#mpNote').textContent = t || ''; }
+function mpToast(t) {
+  const b = $('#mpMsg'); b.textContent = t; b.hidden = false;
+  clearTimeout(mp.msgTimer); mp.msgTimer = setTimeout(() => { b.hidden = true; }, 3000);
+}
+function mpEnter(role) {
+  mp.role = role;
+  document.body.classList.add('mp'); document.body.classList.toggle('mpc', role === 'client');
+  $('#mpSetup').hidden = true; $('#mpRoom').hidden = false; $('#mpHostRow').hidden = role !== 'host';
+  $('#mpCodeShow').textContent = mp.code; mpErr('');
+  mpNote(role === 'host'
+    ? 'Donne ce code aux autres joueurs. Règle le nombre de tours dans la section Course, puis appuie sur Départ pour tous quand tout le monde est connecté.'
+    : "Tu es connecté. Attends que l'hôte appuie sur Départ. Pendant la course, appuie sur « Ralentir » pour freiner un adversaire.");
+  mpRender();
+}
+function mpLeave(msg) {
+  if (mp.net) { try { mp.net.close(); } catch (e) { /* déjà fermé */ } }
+  mp.net = null; mp.role = null; mp.players = {}; mp.myId = null; mp.order = 0; mp.counting = false;
+  document.body.classList.remove('mp', 'mpc');
+  $('#mpSetup').hidden = false; $('#mpRoom').hidden = true; $('#mpCount').textContent = ''; $('#mpWin').hidden = true;
+  mpErr(msg || '');
+  $('#mpCreate').disabled = false; $('#mpJoin').disabled = false;
+}
+function mpFail(msg) { mpLeave(msg); }
+
+/* --- Hôte --- */
+function mpCreate(tries) {
+  tries = tries || 0;
+  if (!Net.ok()) { mpErr("Le service de connexion n'a pas pu se charger. Vérifie ta connexion internet et recharge la page."); return; }
+  const code = genCode();
+  mp.code = code; mp.myId = 'host'; mp.order = 0;
+  mp.players = { host: { id: 'host', name: myName(), laps: 0, best: null, fin: null, rank: 0 } };
+  $('#mpCreate').disabled = true; $('#mpJoin').disabled = true; mpErr('Création de la course…');
+  mp.net = Net.host(code, {
+    onOpen: () => mpEnter('host'),
+    onError: (t) => {
+      if (t === 'unavailable-id' && tries < 5) { try { mp.net.close(); } catch (e) { /* ok */ } mpCreate(tries + 1); }
+      else mpFail('Impossible de créer la course (' + t + '). Réessaie.');
+    },
+    onConn: () => {},
+    onMsg: hostMsg,
+    onClose: (id) => { delete mp.players[id]; hostRoster(); }
+  });
+}
+function hostRoster() {
+  const list = Object.values(mp.players);
+  mp.net.all({ t: 'roster', players: list });
+  mpSetRoster(list);
+}
+function hostMsg(id, m) {
+  if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  if (m.t === 'hello') {
+    if (mp.players[id]) return;
+    if (Object.keys(mp.players).length >= MP_MAX) { mp.net.send(id, { t: 'full' }); setTimeout(() => mp.net.kick(id), 300); return; }
+    mp.players[id] = { id, name: cleanName(m.name), laps: 0, best: null, fin: null, rank: 0 };
+    hostRoster();
+    return;
+  }
+  const p = mp.players[id];
+  if (!p) return;
+  if (m.t === 'prog') {
+    p.laps = cleanNum(m.laps, 0, 99) || 0;
+    p.best = cleanNum(m.best, 0, 3.6e6);
+    const fin = cleanNum(m.fin, 0, 3.6e6);
+    if (fin != null && p.fin == null) { p.fin = fin; p.rank = ++mp.order; }
+    hostRoster();
+  } else if (m.t === 'hit') {
+    const tid = typeof m.target === 'string' ? m.target : '';
+    if (!mp.players[tid] || tid === id) return;
+    const now = Date.now();
+    if (now - (mp.lastHit[id] || 0) < 4000) return;
+    mp.lastHit[id] = now;
+    if (tid === 'host') applySlow(p.name); else mp.net.send(tid, { t: 'slow', by: p.name });
+  }
+}
+function mpGo() {
+  const laps = Math.max(1, Math.min(99, parseInt($('#laps').value, 10) || 5));
+  Object.values(mp.players).forEach((p) => { p.laps = 0; p.best = null; p.fin = null; p.rank = 0; });
+  mp.order = 0; mp.lastHit = {};
+  mp.net.all({ t: 'go', laps });
+  hostRoster();
+  runGo(laps);
+}
+function mpStopAll() {
+  if (mp.role !== 'host') return;
+  mp.net.all({ t: 'stop' });
+  stopAll();
+}
+
+/* --- Joueur --- */
+function mpJoin() {
+  const code = $('#mpCode').value.trim().toUpperCase();
+  if (!/^[A-HJKMNP-Z2-9]{4}$/.test(code)) { mpErr('Le code a 4 caractères (lettres et chiffres).'); return; }
+  if (!Net.ok()) { mpErr("Le service de connexion n'a pas pu se charger. Vérifie ta connexion internet et recharge la page."); return; }
+  mp.code = code; mpErr('Connexion à la course…');
+  $('#mpCreate').disabled = true; $('#mpJoin').disabled = true;
+  mp.net = Net.join(code, {
+    onOpen: (id) => { mp.myId = id; mp.net.send({ t: 'hello', name: myName() }); mpEnter('client'); },
+    onMsg: clientMsg,
+    onClose: () => { if (mp.role) mpFail("La connexion avec l'hôte est perdue."); },
+    onError: (t) => mpFail(t === 'peer-unavailable' ? 'Code introuvable. Vérifie le code et que l\'hôte a bien créé la course.' : 'Connexion impossible (' + t + ').')
+  });
+}
+function clientMsg(m) {
+  if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  if (m.t === 'roster' && Array.isArray(m.players)) {
+    mpSetRoster(m.players.slice(0, MP_MAX).map((p) => ({
+      id: String(p && p.id || '').slice(0, 64), name: cleanName(p && p.name),
+      laps: cleanNum(p && p.laps, 0, 99) || 0, best: cleanNum(p && p.best, 0, 3.6e6),
+      fin: cleanNum(p && p.fin, 0, 3.6e6), rank: cleanNum(p && p.rank, 0, MP_MAX) || 0
+    })));
+  } else if (m.t === 'go') {
+    runGo(Math.max(1, Math.min(99, parseInt(m.laps, 10) || 5)));
+  } else if (m.t === 'stop') {
+    stopAll();
+  } else if (m.t === 'slow') {
+    applySlow(cleanName(m.by));
+  } else if (m.t === 'full') {
+    mpFail('La course est complète (' + MP_MAX + ' joueurs maximum).');
+  }
+}
+
+/* --- Départ commun, progression, ralentissement --- */
+function runGo(laps) {
+  if (mp.counting) return;
+  const mine = cars.filter((c) => c.connected);
+  if (!mine.length) { mpToast("Départ lancé, mais aucune voiture n'est connectée sur ce téléphone."); return; }
+  mp.counting = true;
+  $('#mpWin').hidden = true;
+  let n = 3;
+  const el = $('#mpCount');
+  el.textContent = n;
+  const iv = setInterval(() => {
+    n--;
+    if (n > 0) { el.textContent = n; return; }
+    clearInterval(iv);
+    el.textContent = 'GO!';
+    $('#laps').value = laps;
+    mp.counting = false;
+    startRace();
+    setTimeout(() => { if (el.textContent === 'GO!') el.textContent = ''; }, 1200);
+  }, 1000);
+}
+function mpProgress(car) {
+  if (!mp.role || !mp.net) return;
+  const m = { t: 'prog', laps: car.laps, best: car.best, fin: car.finishMs };
+  if (mp.role === 'host') hostMsg('host', m); else mp.net.send(m);
+}
+function mpHit(targetId) {
+  const now = Date.now();
+  if (!mp.role || race.state !== 'running' || now < mp.myCool) return;
+  mp.myCool = now + HIT_COOLDOWN;
+  if (mp.role === 'host') hostMsg('host', { t: 'hit', target: targetId }); else mp.net.send({ t: 'hit', target: targetId });
+  mpRender();
+}
+function applySlow(by) {
+  mpToast(by + " t'a ralenti!");
+  cars.filter((c) => c.connected && !c.slowed && (c.state === 'running' || c.state === 'armed' || c.driving)).forEach((c) => {
+    c.slowed = true;
+    send(c, P.speed(Math.round(c.targetSpeed * SLOW_FACTOR)));
+    setTimeout(() => {
+      c.slowed = false;
+      if (c.connected && (c.state === 'running' || c.state === 'armed' || c.driving)) send(c, P.speed(c.targetSpeed));
+    }, SLOW_MS);
+  });
+}
+
+/* --- Affichage du classement commun --- */
+function mpSetRoster(list) {
+  mp.players = {};
+  list.forEach((p) => { mp.players[p.id] = p; });
+  mpRender();
+}
+function mpRender() {
+  const box = $('#mpBoard'); box.textContent = '';
+  if (!mp.role) return;
+  const list = Object.values(mp.players);
+  list.sort((a, b) => {
+    if (a.fin != null && b.fin != null) return a.rank - b.rank;
+    if (a.fin != null) return -1;
+    if (b.fin != null) return 1;
+    return b.laps - a.laps;
+  });
+  const winner = list.find((p) => p.rank === 1);
+  const w = $('#mpWin');
+  if (winner) { w.textContent = winner.name + ' a gagné la course!'; w.hidden = false; } else w.hidden = true;
+  const running = race.state === 'running';
+  const cool = Date.now() < mp.myCool;
+  list.forEach((p, i) => {
+    const li = document.createElement('li');
+    if (p.id === mp.myId) li.className = 'me';
+    const pos = document.createElement('span'); pos.className = 'pos'; pos.textContent = i + 1;
+    const nm = document.createElement('span'); nm.textContent = p.name + (p.id === mp.myId ? ' (toi)' : '');
+    const t = document.createElement('span'); t.className = 't';
+    t.textContent = p.fin != null ? 'Arrivé · ' + fmt(p.fin) : 'Tour ' + p.laps + '/' + (race.laps || '–');
+    li.append(pos, nm, t);
+    if (p.id !== mp.myId) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Ralentir'; b.disabled = !running || cool;
+      b.addEventListener('click', () => mpHit(p.id));
+      li.appendChild(b);
+    } else li.appendChild(document.createElement('span'));
+    box.appendChild(li);
+  });
+}
+setInterval(() => { if (mp.role) mpRender(); }, 500);
+
+$('#mpCreate').addEventListener('click', () => mpCreate());
+$('#mpJoin').addEventListener('click', mpJoin);
+$('#mpLeave').addEventListener('click', () => { mpLeave(''); });
+$('#mpGo').addEventListener('click', mpGo);
+$('#mpStop').addEventListener('click', mpStopAll);
+$('#mpCode').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+try { $('#mpName').value = localStorage.getItem('pname') || ''; } catch (e) { /* stockage indisponible */ }
+
+setInterval(renderBoard, 500);
+$('#flip').addEventListener('click', () => { laneFlip = !laneFlip; $('#flip').textContent = laneFlip ? 'Gauche/droite inversés (toucher pour annuler)' : 'Inverser gauche/droite'; });
+
+$('#add').addEventListener('click', () => addCar(false));
+$('#addAll').addEventListener('click', () => addCar(true));
+$('#start').addEventListener('click', startRace);
+$('#recon').addEventListener('click', startRecon);
+$('#stopAll').addEventListener('click', stopAll);
+$('#stopAll2').addEventListener('click', stopAll);
+$('#lapMinus').addEventListener('click', () => { const i = $('#laps'); i.value = Math.max(1, (parseInt(i.value, 10) || 5) - 1); });
+$('#lapPlus').addEventListener('click', () => { const i = $('#laps'); i.value = Math.min(99, (parseInt(i.value, 10) || 5) + 1); });
+function setMode(simple) {
+  document.body.classList.toggle('simple', simple);
+  $('#mode').textContent = simple ? 'Passer en mode avancé' : 'Passer en mode simple';
+  try { localStorage.setItem('mode', simple ? 's' : 'a'); } catch (e) { /* stockage indisponible */ }
+}
+let savedMode = 's';
+try { savedMode = localStorage.getItem('mode') || 's'; } catch (e) { /* stockage indisponible */ }
+setMode(savedMode !== 'a');
+$('#mode').addEventListener('click', () => setMode(!document.body.classList.contains('simple')));
+$('#resetMap').addEventListener('click', () => {
+  trackMap = null; cars.forEach((c) => { c.rec = []; c.recDone = false; if (c.recon === 'running') send(c, P.speed(0, 2500)); c.recon = 'idle'; }); renderMap(); refresh();
+});
+renderMap();
+refresh();
+</script>
+</body>
+</html>
